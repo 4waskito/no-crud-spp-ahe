@@ -52,3 +52,18 @@ app.*.map.json
 .flutter-plugins
 .flutter-plugins-dependencies
 .flutter-build/
+
+# Laporan & Academic Documentation (Excluded from repo)
+*.docx
+*.pdf
+*.pptx
+*.ris
+*.ris.txt
+*.mmd
+diagram_uml/
+flowchart_*.png
+erd_*.png
+lrs_*.png
+screenshot_*.png
+test_fc.png
+

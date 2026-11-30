@@ -9,7 +9,6 @@ import 'views/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppConstants.loadBaseUrl();
   runApp(const SppMobileApp());
 }
 

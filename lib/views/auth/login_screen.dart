@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -60,119 +59,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _showServerConfigDialog() {
-    final urlController = TextEditingController(text: AppConstants.baseUrl);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.dns_rounded, color: AppTheme.primary),
-            SizedBox(width: 8),
-            Text('Pengaturan Server API'),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Tentukan URL server backend CodeIgniter 4:',
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: urlController,
-                decoration: const InputDecoration(
-                  labelText: 'API Base URL',
-                  hintText: 'http://192.168.x.x/.../api',
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Pilihan Cepat (Presets):',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ActionChip(
-                    label: const Text('Wi-Fi Host (192.168.1.4)',
-                        style: TextStyle(fontSize: 11)),
-                    onPressed: () {
-                      urlController.text = AppConstants.defaultLanUrl;
-                    },
-                  ),
-                  ActionChip(
-                    label: const Text('Android Emulator (10.0.2.2)',
-                        style: TextStyle(fontSize: 11)),
-                    onPressed: () {
-                      urlController.text = AppConstants.defaultEmulatorUrl;
-                    },
-                  ),
-                  ActionChip(
-                    label: const Text('Localhost PC',
-                        style: TextStyle(fontSize: 11)),
-                    onPressed: () {
-                      urlController.text = AppConstants.defaultLocalhostUrl;
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newUrl = urlController.text.trim();
-              if (newUrl.isNotEmpty) {
-                await AppConstants.setBaseUrl(newUrl);
-                if (mounted) {
-                  setState(() {});
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Server URL diperbarui: $newUrl'),
-                      backgroundColor: AppTheme.success,
-                    ),
-                  );
-                }
-              }
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
 
     return Scaffold(
       appBar: AppBar(
-        actions: [
-          IconButton(
-            tooltip: 'Pengaturan Server API',
-            icon: const Icon(Icons.settings_outlined, color: AppTheme.textSecondary),
-            onPressed: _showServerConfigDialog,
-          ),
-          const SizedBox(width: 8),
-        ],
+        elevation: 0,
+        backgroundColor: Colors.transparent,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -334,18 +228,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
 
                 const SizedBox(height: 28),
-
-                const SizedBox(height: 20),
-                Center(
-                  child: Text(
-                    'Server Target: ${AppConstants.baseUrl}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),

@@ -27,9 +27,12 @@ class UserModel {
     this.username = '',
   });
 
-  bool get isAdmin => role == 'admin';
-  bool get isOwner => role == 'owner';
-  bool get isSiswa => role == 'siswa';
+  bool get isOwner =>
+      role.toLowerCase() == 'owner' || username.toLowerCase() == 'owner';
+  bool get isAdmin =>
+      (role.toLowerCase() == 'admin' || idAdmin.isNotEmpty) && !isOwner;
+  bool get isSiswa =>
+      role.toLowerCase() == 'siswa' && !isAdmin && !isOwner;
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(

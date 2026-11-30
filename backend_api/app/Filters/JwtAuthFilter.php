@@ -40,17 +40,30 @@ class JwtAuthFilter implements FilterInterface
             $decoded = JWT::decode($token);
             $db = \Config\Database::connect();
             
-            if (isset($decoded["role"]) && $decoded["role"] === "admin") {
-                $admin = $db->table("admin")->where("id_admin", $decoded["sub"] ?? "")->get()->getRowArray();
-                if (!$admin) {
-                    $response = service("response");
-                    return $response->setStatusCode(401)->setJSON([
-                        "status"  => false,
-                        "message" => "Admin pemilik token tidak ditemukan"
-                    ]);
+            if (isset($decoded["role"]) && ($decoded["role"] === "admin" || $decoded["role"] === "owner")) {
+                if ($decoded["role"] === "owner") {
+                    $owner = $db->table("owner")->where("id_owner", $decoded["sub"] ?? "")->get()->getRowArray();
+                    if (!$owner) {
+                        $response = service("response");
+                        return $response->setStatusCode(401)->setJSON([
+                            "status"  => false,
+                            "message" => "Owner pemilik token tidak ditemukan"
+                        ]);
+                    }
+                    $_SERVER["AUTH_OWNER_ID"] = $decoded["sub"];
+                    $_SERVER["AUTH_OWNER"] = json_encode($owner);
+                } else {
+                    $admin = $db->table("admin")->where("id_admin", $decoded["sub"] ?? "")->get()->getRowArray();
+                    if (!$admin) {
+                        $response = service("response");
+                        return $response->setStatusCode(401)->setJSON([
+                            "status"  => false,
+                            "message" => "Admin pemilik token tidak ditemukan"
+                        ]);
+                    }
+                    $_SERVER["AUTH_ADMIN_ID"] = $decoded["sub"];
+                    $_SERVER["AUTH_ADMIN"] = json_encode($admin);
                 }
-                $_SERVER["AUTH_ADMIN_ID"] = $decoded["sub"];
-                $_SERVER["AUTH_ADMIN"] = json_encode($admin);
             } else {
                 $siswa = $db->table("siswa")->where("nis", $decoded["sub"] ?? "")->get()->getRowArray();
                 if (!$siswa) {

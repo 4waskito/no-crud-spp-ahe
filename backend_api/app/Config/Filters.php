@@ -39,7 +39,6 @@ class Filters extends BaseFilters
             'cors',
         ],
         'after' => [
-            'toolbar',
         ],
     ];
 

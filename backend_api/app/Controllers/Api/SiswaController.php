@@ -419,6 +419,11 @@ class SiswaController extends ResourceController
             // Update tagihan
             $this->tagihanModel->update($idTagihan, ['status_bayar' => $statusBayar]);
 
+            $qrCodeUrl = null;
+            if ($paymentType === 'qris' && !empty($resp['transaction_id'])) {
+                $qrCodeUrl = "https://api.sandbox.midtrans.com/v2/qris/" . $resp['transaction_id'] . "/qr-code";
+            }
+
             return $this->respond([
                 'status'  => true,
                 'data'    => [
@@ -428,6 +433,7 @@ class SiswaController extends ResourceController
                     'status_bayar'       => $statusBayar,
                     'payment_type'       => $paymentType,
                     'va_numbers'         => $resp['va_numbers'] ?? null,
+                    'qr_code_url'        => $qrCodeUrl,
                 ]
             ]);
         }

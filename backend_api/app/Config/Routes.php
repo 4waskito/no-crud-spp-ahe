@@ -24,6 +24,7 @@ $routes->post('pembayaran/midtrans-notification', 'MidtransWebhook::notification
 
 // Uploaded receipt images
 $routes->get('uploads/bukti/(:any)', 'Upload::bukti/$1');
+$routes->get('api/uploads/bukti/(:any)', 'Upload::bukti/$1');
 
 // REST API Group for Flutter Mobile Client
 $routes->group('api', static function ($routes) {
@@ -39,6 +40,9 @@ $routes->group('api', static function ($routes) {
         $routes->get('pembayaran', 'Api\AdminController::pembayaran');
         $routes->post('pembayaran/approve/(:any)', 'Api\AdminController::approve/$1');
         $routes->post('pembayaran/reject/(:any)', 'Api\AdminController::reject/$1');
+
+        // Export Excel
+        $routes->get('export-excel', 'Api\AdminController::exportExcel');
 
         // Tagihan
         $routes->get('tagihan', 'Api\AdminController::tagihanList');
@@ -64,4 +68,11 @@ $routes->group('api', static function ($routes) {
         $routes->post('midtrans/snap-token', 'Api\SiswaController::midtransSnap');
         $routes->get('midtrans/status/(:any)', 'Api\SiswaController::midtransStatus/$1');
     });
+
+    // Public / WebView Report View & Export Download
+    $routes->get('owner/report-view', 'Api\AdminController::reportView');
+    $routes->get('owner/export-download/(:any)', 'Api\AdminController::downloadExport/$1');
 });
+
+// Direct export download route
+$routes->get('exports/(:any)', 'Api\AdminController::downloadExport/$1');

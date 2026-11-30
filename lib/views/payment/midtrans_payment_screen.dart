@@ -31,6 +31,7 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
   Timer? _pollingTimer;
   bool _isPaymentSettled = false;
   bool _isCheckingNow = false;
+  String? _qrisUrl;
 
   @override
   void initState() {
@@ -98,6 +99,11 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
       if (!mounted || _isPaymentSettled) return;
 
       if (statusData != null) {
+        final qrisUrl = statusData['qr_code_url'] as String?;
+        if (qrisUrl != null && _qrisUrl != qrisUrl) {
+          setState(() => _qrisUrl = qrisUrl);
+        }
+
         final statusBayar = statusData['status_bayar'] ?? '';
         final statusTransaksi = statusData['status_transaksi'] ?? '';
 
@@ -161,6 +167,11 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
     setState(() => _isCheckingNow = false);
 
     if (statusData != null) {
+      final qrisUrl = statusData['qr_code_url'] as String?;
+      if (qrisUrl != null && _qrisUrl != qrisUrl) {
+        setState(() => _qrisUrl = qrisUrl);
+      }
+
       final statusBayar = statusData['status_bayar'] ?? '';
       final statusTransaksi = statusData['status_transaksi'] ?? '';
 
@@ -249,6 +260,28 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
           ),
           actions: [
             IconButton(
+              icon: const Icon(Icons.link_rounded),
+              tooltip: 'Salin Link Tagihan',
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: widget.redirectUrl));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text('Link pembayaran tagihan berhasil disalin!'),
+                        ),
+                      ],
+                    ),
+                    backgroundColor: AppTheme.primary,
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+            IconButton(
               icon: const Icon(Icons.refresh_rounded),
               tooltip: 'Muat Ulang Halaman',
               onPressed: () => _webViewController.reload(),
@@ -315,6 +348,65 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
               ),
             ),
 
+            // Smart Banner: Link QRIS Terdeteksi untuk Simulator
+            if (_qrisUrl != null)
+              Container(
+                color: Colors.amber.shade50,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.qr_code_2_rounded, color: Colors.deepOrange, size: 22),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Metode QRIS Aktif!',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.brown,
+                            ),
+                          ),
+                          Text(
+                            'Tersedia link untuk Midtrans Simulator',
+                            style: TextStyle(fontSize: 10, color: Colors.black87),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.deepOrange,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      label: const Text(
+                        'Salin Link QRIS',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: _qrisUrl!));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Link QRIS disalin! Tinggal tempel di Simulator.'),
+                            backgroundColor: AppTheme.success,
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
             // Embedded Midtrans Snap WebView
             Expanded(
               child: WebViewWidget(controller: _webViewController),
@@ -362,17 +454,30 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded, size: 18),
-                    tooltip: 'Salin Order ID',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      side: const BorderSide(color: AppTheme.primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    icon: const Icon(Icons.link_rounded, size: 16, color: AppTheme.primary),
+                    label: const Text(
+                      'Salin Link Tagihan',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primary,
+                      ),
+                    ),
                     onPressed: () {
-                      Clipboard.setData(ClipboardData(text: widget.orderId));
+                      Clipboard.setData(ClipboardData(text: widget.redirectUrl));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Order ID disalin ke clipboard'),
-                          duration: Duration(seconds: 1),
+                          content: Text('Link pembayaran tagihan disalin!'),
+                          backgroundColor: AppTheme.primary,
+                          duration: Duration(seconds: 2),
                         ),
                       );
                     },

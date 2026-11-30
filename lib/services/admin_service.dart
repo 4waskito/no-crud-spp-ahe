@@ -84,18 +84,12 @@ class AdminService {
             periode.toLowerCase() != 'semua')
         ? '?periode=${Uri.encodeComponent(periode.trim())}'
         : '';
-    final root = AppConstants.baseUrl
-        .replaceAll('/index.php/api', '')
-        .replaceAll('/api', '');
-    return '$root/public/index.php/api/owner/report-view$query';
+    return '${AppConstants.baseUrl}/owner/report-view$query';
   }
 
   /// Resolve full download URL for generated export files
   String resolveExportDownloadUrl(String filename) {
-    final root = AppConstants.baseUrl
-        .replaceAll('/index.php/api', '')
-        .replaceAll('/api', '');
-    return '$root/public/exports/$filename';
+    return '${AppConstants.baseUrl}/owner/export-download/$filename';
   }
 
   /// POST /api/admin/pembayaran/approve/{id}

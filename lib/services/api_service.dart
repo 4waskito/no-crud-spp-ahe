@@ -20,6 +20,7 @@ class ApiService {
         receiveTimeout: const Duration(seconds: 15),
         headers: {
           'Accept': 'application/json',
+          'ngrok-skip-browser-warning': 'true',
         },
       ),
     );
@@ -27,8 +28,8 @@ class ApiService {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          // Dynamic base URL check
           options.baseUrl = AppConstants.baseUrl;
+          options.headers['ngrok-skip-browser-warning'] = 'true';
 
           // Retrieve token from secure storage
           final token = await _storage.read(key: AppConstants.keyToken);
@@ -45,7 +46,4 @@ class ApiService {
     );
   }
 
-  void updateBaseUrl(String newUrl) {
-    _dio.options.baseUrl = newUrl;
-  }
 }

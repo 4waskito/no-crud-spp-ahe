@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../providers/auth_provider.dart';
 import 'auth/login_screen.dart';
@@ -23,7 +22,6 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _initApp() async {
-    await AppConstants.loadBaseUrl();
     await Future.delayed(const Duration(milliseconds: 1200));
 
     if (!mounted) return;

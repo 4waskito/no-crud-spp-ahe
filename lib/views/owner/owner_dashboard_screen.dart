@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/admin_provider.dart';
@@ -43,8 +44,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _selectedPeriode = '${_kNamaBulan[now.month - 1]} ${now.year}';
+    _selectedPeriode = 'Semua';
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
@@ -366,21 +366,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       _downloadExcel(targetPeriode: targetPeriodeParam);
                     },
                   ),
-                  const SizedBox(height: 10),
-
-                  // Option 3: Copy Text Summary
-                  _ExportOptionTile(
-                    icon: Icons.copy_all_rounded,
-                    iconColor: const Color(0xFF3B82F6),
-                    bgColor: const Color(0xFFDBEAFE),
-                    title: 'Salin Rekapitulasi Teks / WhatsApp',
-                    subtitle:
-                        'Salin ringkasan ke clipboard untuk dikirim langsung via chat.',
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _copyTextSummary(totalSukses, countSukses);
-                    },
-                  ),
                 ],
               ),
             );
@@ -430,6 +415,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       final res = await _adminService.exportExcel(periode: peri);
       final filename = res['filename']?.toString() ?? 'Laporan_SPP.xlsx';
       final downloadUrl = _adminService.resolveExportDownloadUrl(filename);
+      final totalRecords = res['total_records']?.toString() ?? '-';
+      final totalAmount = res['total_amount'] != null
+          ? NumberFormat.currency(
+                  locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0)
+              .format(res['total_amount'])
+          : '-';
 
       if (!mounted) return;
       setState(() => _isExporting = false);
@@ -452,61 +443,72 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'File berhasil dibuat di server untuk periode $_selectedPeriode.',
+                'File spreadsheet berhasil dibuat di server untuk periode $peri.',
                 style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
               ),
               const SizedBox(height: 10),
               Container(
+                width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(
-                  filename,
-                  style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      filename,
+                      style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Total: $totalRecords data ($totalAmount)',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF059669),
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
               const Text(
-                'Tautan unduhan dapat dibuka langsung di browser atau disalin:',
+                'Tautan unduhan dapat disalin untuk diunduh langsung di browser:',
                 style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),
             ],
           ),
           actions: [
-            TextButton(
+            TextButton.icon(
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: const Text('Salin Tautan Excel'),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: downloadUrl));
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                      content: Text('Tautan download Excel disalin ke clipboard!')),
+                    content: Text(
+                        'Tautan download Excel disalin! Buka browser untuk mengunduh.'),
+                    backgroundColor: Color(0xFF10B981),
+                  ),
                 );
               },
-              child: const Text('Salin Tautan'),
             ),
-            ElevatedButton(
+            ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0F172A),
                 foregroundColor: Colors.white,
               ),
+              icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+              label: const Text('Format Cetak'),
               onPressed: () {
                 Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => OwnerReportViewerScreen(
-                      url: downloadUrl,
-                      periode: _selectedPeriode,
-                    ),
-                  ),
-                );
+                _openPdfViewer(targetPeriode: peri);
               },
-              child: const Text('Buka Download'),
             ),
           ],
         ),
@@ -523,29 +525,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     }
   }
 
-  void _copyTextSummary(double totalSukses, int countSukses) {
-    final currencyFormat =
-        NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
-    final text = '''
-*LAPORAN KEUANGAN SPP LES AHE*
-Periode: $_selectedPeriode
-Tanggal Cetak: ${DateFormat('dd MMMM yyyy, HH:mm', 'id_ID').format(DateTime.now())}
-----------------------------------------
-• Total Transaksi Sukses : $countSukses transaksi
-• Total Pendapatan Lunas : ${currencyFormat.format(totalSukses)}
-• Status Otorisasi      : Diverifikasi oleh Owner
-----------------------------------------
-_Dihasilkan secara otomatis melalui Sistem Mobile SPP Les Ahe_
-''';
 
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Rekapitulasi keuangan disalin ke clipboard!'),
-        backgroundColor: Color(0xFF059669),
-      ),
-    );
-  }
 
   void _confirmLogout() {
     showDialog(
@@ -776,18 +756,38 @@ _Dihasilkan secara otomatis melalui Sistem Mobile SPP Les Ahe_
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'TOTAL PENDAPATAN TERVERIFIKASI',
-                      style: TextStyle(
-                        color: Color(0xFF94A3B8),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _selectedPeriode == 'Semua'
+                              ? 'TOTAL PENDAPATAN TERVERIFIKASI'
+                              : 'PENDAPATAN PERIODE INI',
+                          style: const TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        if (_selectedPeriode != 'Semua')
+                          Text(
+                            'Akumulasi: ${currencyFormat.format(admin.totalPendapatan)}',
+                            style: const TextStyle(
+                              color: Color(0xFF38BDF8),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      currencyFormat.format(totalSukses),
+                      currencyFormat.format(_selectedPeriode == 'Semua'
+                          ? (admin.totalPendapatan > 0
+                              ? admin.totalPendapatan
+                              : totalSukses)
+                          : totalSukses),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 28,
@@ -1301,131 +1301,476 @@ _Dihasilkan secara otomatis melalui Sistem Mobile SPP Les Ahe_
       statusIcon = Icons.cancel_rounded;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _showPaymentDetailModal(p, currencyFormat),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A).withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.person_outline_rounded,
-                          size: 20, color: Color(0xFF0F172A)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nama,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            'NIS: $nis',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: statusColor.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(statusIcon, size: 12, color: statusColor),
-                    const SizedBox(width: 4),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: statusColor,
-                      ),
-                    ),
-                  ],
-                ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          const Divider(color: Color(0xFFF1F5F9), height: 1),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Periode: $periode',
-                    style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF334155),
-                        fontWeight: FontWeight.w600),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF0F172A).withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.person_outline_rounded,
+                              size: 20, color: Color(0xFF0F172A)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nama,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'NIS: $nis',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$metode • $waktu',
-                    style: const TextStyle(
-                        fontSize: 10, color: Color(0xFF94A3B8)),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: statusColor.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(statusIcon, size: 12, color: statusColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          statusLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: statusColor,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              Text(
-                currencyFormat.format(nominal),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF0F172A),
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFFF1F5F9), height: 1),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Periode: $periode',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF334155),
+                            fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$metode • $waktu',
+                        style: const TextStyle(
+                            fontSize: 10, color: Color(0xFF94A3B8)),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        currencyFormat.format(nominal),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.chevron_right_rounded,
+                          size: 16, color: Color(0xFF94A3B8)),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showPaymentDetailModal(
+      Map<String, dynamic> p, NumberFormat currencyFormat) {
+    final nama = p['nama_murid']?.toString() ?? '-';
+    final nis = p['nis']?.toString() ?? '-';
+    final periode = p['periode']?.toString() ?? '-';
+    final nominal = double.tryParse(p['nominal']?.toString() ?? '0') ?? 0;
+    final metode = p['metode_bayar']?.toString() ?? '-';
+    final waktu = p['waktu_bayar']?.toString() ?? '-';
+    final status = p['status_transaksi']?.toString().toLowerCase() ?? '';
+    final idPembayaran = p['id_pembayaran']?.toString() ?? '-';
+    final idTagihan = p['id_tagihan']?.toString() ?? '-';
+    final buktiBayar = p['bukti_bayar']?.toString();
+
+    Color statusColor;
+    Color statusBg;
+    String statusLabel;
+    IconData statusIcon;
+
+    if (status == 'sukses') {
+      statusColor = const Color(0xFF059669);
+      statusBg = const Color(0xFFECFDF5);
+      statusLabel = 'Sukses / Lunas';
+      statusIcon = Icons.check_circle_rounded;
+    } else if (status == 'pending') {
+      statusColor = const Color(0xFFD97706);
+      statusBg = const Color(0xFFFFFBEB);
+      statusLabel = 'Pending Verifikasi';
+      statusIcon = Icons.schedule_rounded;
+    } else {
+      statusColor = const Color(0xFFEF4444);
+      statusBg = const Color(0xFFFEF2F2);
+      statusLabel = 'Gagal / Ditolak';
+      statusIcon = Icons.cancel_rounded;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nama,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'NIS: $nis • ID: $idPembayaran',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border:
+                        Border.all(color: statusColor.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(statusIcon, size: 14, color: statusColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        statusLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: statusColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Divider(color: Color(0xFFE2E8F0)),
+            const SizedBox(height: 12),
+            _buildDetailRow('Periode SPP', _ucwords(periode)),
+            _buildDetailRow('Nominal', currencyFormat.format(nominal),
+                isBold: true, valueColor: const Color(0xFF0F172A)),
+            _buildDetailRow('Metode Pembayaran', metode),
+            _buildDetailRow('Waktu Transaksi', waktu),
+            if (idTagihan != '-' && idTagihan.isNotEmpty)
+              _buildDetailRow('No. Tagihan', idTagihan),
+            if (buktiBayar != null &&
+                buktiBayar.isNotEmpty &&
+                buktiBayar != 'null') ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Bukti Pembayaran:',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () {
+                  final buktiUrl =
+                      '${AppConstants.baseUrl.replaceAll('/api', '')}/uploads/bukti/$buktiBayar';
+                  _showBuktiDialog(buktiUrl, nama);
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.image_outlined,
+                          color: Color(0xFF3B82F6), size: 22),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Lihat Foto Bukti Pembayaran',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF3B82F6),
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded,
+                          color: Color(0xFF64748B)),
+                    ],
+                  ),
                 ),
               ),
             ],
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('Salin Detail'),
+                    onPressed: () {
+                      final summaryText = '''
+*DETAIL TRANSAKSI SPP*
+Nama: $nama (NIS: $nis)
+ID Pembayaran: $idPembayaran
+Periode: $periode
+Nominal: ${currencyFormat.format(nominal)}
+Metode: $metode
+Status: $statusLabel
+Waktu Bayar: $waktu
+''';
+                      Clipboard.setData(ClipboardData(text: summaryText));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Detail transaksi berhasil disalin!'),
+                          backgroundColor: Color(0xFF059669),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F172A),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Tutup'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showBuktiDialog(String imageUrl, String nama) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Bukti Bayar - $nama',
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(16)),
+              child: Image.network(
+                imageUrl,
+                fit: BoxFit.contain,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return Container(
+                    height: 200,
+                    alignment: Alignment.center,
+                    child: const CircularProgressIndicator(),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) => Container(
+                  height: 180,
+                  alignment: Alignment.center,
+                  color: Colors.grey.shade100,
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.broken_image_outlined,
+                          size: 40, color: Colors.grey),
+                      SizedBox(height: 8),
+                      Text('Gagal memuat gambar bukti bayar',
+                          style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value,
+      {bool isBold = false, Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+              color: valueColor ?? const Color(0xFF1E293B),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  String _ucwords(String str) {
+    if (str.isEmpty) return str;
+    return str
+        .split(' ')
+        .map((w) =>
+            w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+        .join(' ');
   }
 }
 
