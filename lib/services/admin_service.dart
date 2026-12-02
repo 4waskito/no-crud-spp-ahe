@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../config/app_constants.dart';
 import 'api_service.dart';
@@ -89,7 +90,31 @@ class AdminService {
 
   /// Resolve full download URL for generated export files
   String resolveExportDownloadUrl(String filename) {
-    return '${AppConstants.baseUrl}/owner/export-download/$filename';
+    return '${AppConstants.baseUrl}/owner/export-download/${Uri.encodeComponent(filename)}';
+  }
+
+  /// Download raw bytes of a generated export file (.xlsx) via Dio (bypassing Ngrok browser warning)
+  Future<Uint8List> downloadExportBytes(String filename) async {
+    try {
+      final response = await _api.client.get<List<int>>(
+        resolveExportDownloadUrl(filename),
+        options: Options(
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(seconds: 30),
+          headers: const {
+            'Accept': '*/*',
+            'ngrok-skip-browser-warning': 'true',
+          },
+        ),
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        throw Exception('Berkas Excel kosong dari server.');
+      }
+      return Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw Exception('Gagal mengunduh file Excel: ${e.message}');
+    }
   }
 
   /// POST /api/admin/pembayaran/approve/{id}

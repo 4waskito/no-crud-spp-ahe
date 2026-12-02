@@ -7,6 +7,7 @@ import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/admin_provider.dart';
 import '../../services/admin_service.dart';
+import '../../utils/device_file_saver.dart';
 import '../auth/login_screen.dart';
 import '../admin/month_year_picker_dialog.dart';
 import 'owner_report_viewer_screen.dart';
@@ -378,12 +379,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   void _openPdfViewer({String? targetPeriode}) {
     final peri = targetPeriode ?? _selectedPeriode;
     final url = _adminService.getReportViewUrl(periode: peri);
+    final admin = Provider.of<AdminProvider>(context, listen: false);
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => OwnerReportViewerScreen(
           url: url,
           periode: peri,
+          pembayaranList: admin.pembayaranList,
         ),
       ),
     );
@@ -404,16 +407,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   strokeWidth: 2, color: Colors.white),
             ),
             SizedBox(width: 12),
-            Text('Menyiapkan file Excel...'),
+            Text('Membuat & mengunduh file Excel...'),
           ],
         ),
-        duration: Duration(seconds: 2),
+        duration: Duration(seconds: 3),
       ),
     );
 
     try {
       final res = await _adminService.exportExcel(periode: peri);
       final filename = res['filename']?.toString() ?? 'Laporan_SPP.xlsx';
+      final excelBytes = await _adminService.downloadExportBytes(filename);
+      final saved = await DeviceFileSaver.saveToDownloads(
+        bytes: excelBytes,
+        filename: filename,
+        mimeType: DeviceFileSaver.mimeXlsx,
+      );
       final downloadUrl = _adminService.resolveExportDownloadUrl(filename);
       final totalRecords = res['total_records']?.toString() ?? '-';
       final totalAmount = res['total_amount'] != null
@@ -425,6 +434,23 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       if (!mounted) return;
       setState(() => _isExporting = false);
 
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Excel tersimpan di ${saved.displayPath}'),
+          backgroundColor: const Color(0xFF10B981),
+          action: SnackBarAction(
+            label: 'Buka',
+            textColor: Colors.white,
+            onPressed: () {
+              DeviceFileSaver.openUri(
+                uri: saved.uri,
+                mimeType: DeviceFileSaver.mimeXlsx,
+              );
+            },
+          ),
+        ),
+      );
+
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -435,7 +461,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               Icon(Icons.check_circle_rounded,
                   color: Color(0xFF10B981), size: 26),
               SizedBox(width: 10),
-              Text('File Excel Siap!'),
+              Text('File Excel Tersimpan!'),
             ],
           ),
           content: Column(
@@ -443,7 +469,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'File spreadsheet berhasil dibuat di server untuk periode $peri.',
+                'File spreadsheet (.xlsx) untuk periode $peri telah diunduh langsung ke perangkat Anda:',
                 style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
               ),
               const SizedBox(height: 10),
@@ -458,7 +484,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      filename,
+                      saved.displayPath,
                       style: const TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
@@ -475,39 +501,48 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Tautan unduhan dapat disalin untuk diunduh langsung di browser:',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              ),
             ],
           ),
           actions: [
             TextButton.icon(
-              icon: const Icon(Icons.copy_rounded, size: 16),
-              label: const Text('Salin Tautan Excel'),
+              icon: const Icon(Icons.copy_rounded, size: 15),
+              label: const Text('Salin Link'),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: downloadUrl));
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text(
-                        'Tautan download Excel disalin! Buka browser untuk mengunduh.'),
+                    content: Text('Tautan download Excel disalin.'),
                     backgroundColor: Color(0xFF10B981),
                   ),
                 );
               },
             ),
+            TextButton.icon(
+              icon: const Icon(Icons.share_rounded, size: 16),
+              label: const Text('Bagikan'),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await DeviceFileSaver.shareUri(
+                  uri: saved.uri,
+                  mimeType: DeviceFileSaver.mimeXlsx,
+                  title: 'Bagikan Laporan Excel ($peri)',
+                );
+              },
+            ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
+                backgroundColor: const Color(0xFF059669),
                 foregroundColor: Colors.white,
               ),
-              icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-              label: const Text('Format Cetak'),
-              onPressed: () {
+              icon: const Icon(Icons.table_chart_rounded, size: 16),
+              label: const Text('Buka Excel'),
+              onPressed: () async {
                 Navigator.pop(ctx);
-                _openPdfViewer(targetPeriode: peri);
+                await DeviceFileSaver.openUri(
+                  uri: saved.uri,
+                  mimeType: DeviceFileSaver.mimeXlsx,
+                );
               },
             ),
           ],

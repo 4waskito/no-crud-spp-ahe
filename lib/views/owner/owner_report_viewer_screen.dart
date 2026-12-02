@@ -1,23 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../services/admin_service.dart';
+import '../../utils/device_file_saver.dart';
+import '../../utils/owner_report_pdf_builder.dart';
 
 class OwnerReportViewerScreen extends StatefulWidget {
   final String url;
   final String periode;
+  final List<Map<String, dynamic>>? pembayaranList;
 
   const OwnerReportViewerScreen({
     super.key,
     required this.url,
     required this.periode,
+    this.pembayaranList,
   });
 
   @override
-  State<OwnerReportViewerScreen> createState() => _OwnerReportViewerScreenState();
+  State<OwnerReportViewerScreen> createState() =>
+      _OwnerReportViewerScreenState();
 }
 
 class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
   late final WebViewController _controller;
+  final AdminService _adminService = AdminService();
   bool _isLoading = true;
+  bool _isSavingPdf = false;
   int _progress = 0;
 
   @override
@@ -31,6 +40,8 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
         onMessageReceived: (JavaScriptMessage msg) {
           if (msg.message == 'goBack' || msg.message == 'kembali') {
             if (mounted) Navigator.of(context).pop();
+          } else if (msg.message == 'downloadPdf' || msg.message == 'printPdf') {
+            _downloadAndSavePdf();
           }
         },
       )
@@ -49,23 +60,26 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
           },
           onPageFinished: (_) {
             if (mounted) setState(() => _isLoading = false);
-            // Injeksi otomatis agar elemen atau tombol Kembali pada dokumen HTML selalu memanggil FlutterChannel
+            // Intercept Kembali dan window.print() (yang tidak bekerja di WebView Android)
             _controller.runJavaScript('''
               (function() {
-                function triggerBack() {
+                function sendMsg(m) {
                   try {
                     if (window.FlutterChannel && window.FlutterChannel.postMessage) {
-                      window.FlutterChannel.postMessage('goBack');
-                      return;
+                      window.FlutterChannel.postMessage(m);
+                      return true;
                     }
                   } catch(e) {}
-                  try {
-                    window.location.href = 'app://back';
-                  } catch(e) {}
+                  return false;
                 }
+                window.print = function() {
+                  sendMsg('downloadPdf');
+                };
                 window.handleKembali = function(e) {
                   if (e && e.preventDefault) e.preventDefault();
-                  triggerBack();
+                  if (!sendMsg('goBack')) {
+                    try { window.location.href = 'app://back'; } catch(ex) {}
+                  }
                   return false;
                 };
                 var elements = document.querySelectorAll('button, a');
@@ -75,7 +89,16 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
                     el.onclick = function(e) {
                       if (e && e.preventDefault) e.preventDefault();
                       if (e && e.stopPropagation) e.stopPropagation();
-                      triggerBack();
+                      if (!sendMsg('goBack')) {
+                        try { window.location.href = 'app://back'; } catch(ex) {}
+                      }
+                      return false;
+                    };
+                  } else if (txt.indexOf('Cetak') !== -1 || txt.indexOf('PDF') !== -1) {
+                    el.onclick = function(e) {
+                      if (e && e.preventDefault) e.preventDefault();
+                      if (e && e.stopPropagation) e.stopPropagation();
+                      sendMsg('downloadPdf');
                       return false;
                     };
                   }
@@ -84,7 +107,6 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
             ''');
           },
           onWebResourceError: (error) {
-            // Tangani custom scheme app://back jika browser melaporkan net::ERR_UNKNOWN_URL_SCHEME
             if (error.url?.startsWith('app://') == true ||
                 error.description.contains('ERR_UNKNOWN_URL_SCHEME')) {
               if (mounted) Navigator.of(context).pop();
@@ -114,8 +136,169 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
       );
   }
 
-  void _triggerPrint() {
-    _controller.runJavaScript('window.print();');
+  Future<List<Map<String, dynamic>>> _resolvePayments() async {
+    if (widget.pembayaranList != null && widget.pembayaranList!.isNotEmpty) {
+      return widget.pembayaranList!;
+    }
+    return _adminService.getPembayaran();
+  }
+
+  String _safePdfFilename() {
+    final cleanPeriode = widget.periode.trim().isEmpty ||
+            widget.periode.trim().toLowerCase() == 'semua'
+        ? 'Semua_Periode'
+        : widget.periode.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+    return 'Laporan_SPP_${cleanPeriode}_$stamp.pdf';
+  }
+
+  Future<void> _downloadAndSavePdf() async {
+    if (_isSavingPdf) return;
+    setState(() => _isSavingPdf = true);
+
+    try {
+      final payments = await _resolvePayments();
+      final pdfBytes = await OwnerReportPdfBuilder.build(
+        periode: widget.periode,
+        allPembayaran: payments,
+      );
+      final filename = _safePdfFilename();
+      final saved = await DeviceFileSaver.saveToDownloads(
+        bytes: pdfBytes,
+        filename: filename,
+        mimeType: DeviceFileSaver.mimePdf,
+      );
+
+      if (!mounted) return;
+      setState(() => _isSavingPdf = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('PDF tersimpan di ${saved.displayPath}'),
+          backgroundColor: const Color(0xFF059669),
+          action: SnackBarAction(
+            label: 'Buka',
+            textColor: Colors.white,
+            onPressed: () {
+              DeviceFileSaver.openUri(
+                uri: saved.uri,
+                mimeType: DeviceFileSaver.mimePdf,
+              );
+            },
+          ),
+        ),
+      );
+
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.picture_as_pdf_rounded,
+                  color: Color(0xFFEF4444), size: 26),
+              SizedBox(width: 10),
+              Text('Laporan PDF Tersimpan'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'File laporan PDF telah disimpan ke folder Download perangkat Anda:',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  saved.displayPath,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.share_rounded, size: 16),
+              label: const Text('Bagikan'),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await DeviceFileSaver.shareUri(
+                  uri: saved.uri,
+                  mimeType: DeviceFileSaver.mimePdf,
+                  title: 'Bagikan Laporan SPP (${widget.periode})',
+                );
+              },
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: const Text('Buka PDF'),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await DeviceFileSaver.openUri(
+                  uri: saved.uri,
+                  mimeType: DeviceFileSaver.mimePdf,
+                );
+              },
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSavingPdf = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Gagal menyimpan PDF: ${e.toString().replaceAll('Exception: ', '')}'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    }
+  }
+
+  Future<void> _printWithSystemDialog() async {
+    if (_isSavingPdf) return;
+    setState(() => _isSavingPdf = true);
+    try {
+      final payments = await _resolvePayments();
+      final pdfBytes = await OwnerReportPdfBuilder.build(
+        periode: widget.periode,
+        allPembayaran: payments,
+      );
+      if (!mounted) return;
+      setState(() => _isSavingPdf = false);
+      await DeviceFileSaver.printPdfBytes(
+        bytes: pdfBytes,
+        jobName: 'Laporan_SPP_${widget.periode}',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSavingPdf = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Gagal membuka dialog cetak: ${e.toString().replaceAll('Exception: ', '')}'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    }
   }
 
   @override
@@ -149,9 +332,9 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
           ),
           actions: [
             IconButton(
-              tooltip: 'Cetak / Simpan PDF',
+              tooltip: 'Cetak via Printer / Save as PDF',
               icon: const Icon(Icons.print_rounded, color: Color(0xFFF59E0B)),
-              onPressed: _triggerPrint,
+              onPressed: _isSavingPdf ? null : _printWithSystemDialog,
             ),
             IconButton(
               tooltip: 'Muat Ulang',
@@ -198,7 +381,7 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
-                        'Simpan/Cetak laporan keuangan sebagai PDF',
+                        'Unduh ke Download atau Cetak PDF',
                         style: TextStyle(
                             color: Color(0xFF94A3B8), fontSize: 11),
                         maxLines: 1,
@@ -215,9 +398,18 @@ class _OwnerReportViewerScreenState extends State<OwnerReportViewerScreen> {
                         textStyle: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.bold),
                       ),
-                      onPressed: _triggerPrint,
-                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                      label: const Text('Cetak PDF'),
+                      onPressed: _isSavingPdf ? null : _downloadAndSavePdf,
+                      icon: _isSavingPdf
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF0F172A),
+                              ),
+                            )
+                          : const Icon(Icons.download_rounded, size: 16),
+                      label: Text(_isSavingPdf ? 'Menyimpan...' : 'Unduh PDF'),
                     ),
                   ],
                 ),
