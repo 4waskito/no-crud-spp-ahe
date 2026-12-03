@@ -6,6 +6,7 @@ class TagihanModel {
   final double nominal;
   final String statusBayar;
   final String jatuhTempo;
+  final String? pendingOrderId;
 
   TagihanModel({
     required this.idTagihan,
@@ -15,6 +16,7 @@ class TagihanModel {
     required this.nominal,
     required this.statusBayar,
     required this.jatuhTempo,
+    this.pendingOrderId,
   });
 
   bool get isLunas => statusBayar.toLowerCase() == 'lunas';
@@ -32,6 +34,7 @@ class TagihanModel {
       nominal: double.tryParse(json['nominal']?.toString() ?? '0') ?? 0.0,
       statusBayar: json['status_bayar']?.toString() ?? 'belum lunas',
       jatuhTempo: json['jatuh_tempo']?.toString() ?? '-',
+      pendingOrderId: json['pending_order_id']?.toString(),
     );
   }
 
@@ -44,6 +47,7 @@ class TagihanModel {
       'nominal': nominal,
       'status_bayar': statusBayar,
       'jatuh_tempo': jatuhTempo,
+      if (pendingOrderId != null) 'pending_order_id': pendingOrderId,
     };
   }
 }

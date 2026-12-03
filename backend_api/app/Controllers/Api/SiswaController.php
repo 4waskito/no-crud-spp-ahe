@@ -100,14 +100,26 @@ class SiswaController extends ResourceController
             $bulan = $parts[0] ?? $t["periode"];
             $tahun = $parts[1] ?? "";
 
+            $pendingOrderId = null;
+            if (strtolower($t["status_bayar"] ?? '') === "pending") {
+                $latestPay = $this->pembayaranModel
+                    ->where("id_tagihan", $t["id_tagihan"])
+                    ->orderBy("waktu_bayar", "DESC")
+                    ->first();
+                if ($latestPay && !empty($latestPay["va"])) {
+                    $pendingOrderId = $latestPay["va"];
+                }
+            }
+
             $result[] = [
-                "id_tagihan"   => $t["id_tagihan"],
-                "periode"      => $t["periode"],
-                "bulan"        => $bulan,
-                "tahun"        => $tahun,
-                "nominal"      => (float)$t["nominal"],
-                "status_bayar" => $t["status_bayar"],
-                "jatuh_tempo"  => $t["jatuh_tempo"],
+                "id_tagihan"       => $t["id_tagihan"],
+                "periode"          => $t["periode"],
+                "bulan"            => $bulan,
+                "tahun"            => $tahun,
+                "nominal"          => (float)$t["nominal"],
+                "status_bayar"     => $t["status_bayar"],
+                "jatuh_tempo"      => $t["jatuh_tempo"],
+                "pending_order_id" => $pendingOrderId,
             ];
         }
 
@@ -434,6 +446,32 @@ class SiswaController extends ResourceController
                     'payment_type'       => $paymentType,
                     'va_numbers'         => $resp['va_numbers'] ?? null,
                     'qr_code_url'        => $qrCodeUrl,
+                ]
+            ]);
+        }
+
+        if ($httpCode == 404) {
+            // Transaksi belum selesai dipilih/dibuat di sisi Midtrans saat checkout ditinggal
+            $lastDash = strrpos($orderId, '-');
+            $idTagihan = $lastDash !== false ? substr($orderId, 0, $lastDash) : $orderId;
+            $tagihan = $this->tagihanModel->find($idTagihan);
+            if ($tagihan && strtolower($tagihan['status_bayar'] ?? '') === 'pending') {
+                $this->tagihanModel->update($idTagihan, ['status_bayar' => 'belum lunas']);
+            }
+            $pembayaran = $this->pembayaranModel->where('va', $orderId)->first();
+            if ($pembayaran && strtolower($pembayaran['status_transaksi'] ?? '') === 'pending') {
+                $this->pembayaranModel->update($pembayaran['id_pembayaran'], [
+                    'status_transaksi' => 'gagal',
+                ]);
+            }
+            return $this->respond([
+                'status'  => true,
+                'data'    => [
+                    'order_id'           => $orderId,
+                    'transaction_status' => 'not_found',
+                    'status_transaksi'   => 'gagal',
+                    'status_bayar'       => 'belum lunas',
+                    'payment_type'       => 'midtrans',
                 ]
             ]);
         }

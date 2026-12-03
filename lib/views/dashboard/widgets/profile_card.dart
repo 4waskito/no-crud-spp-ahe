@@ -17,6 +17,7 @@ class ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tunggakan = stats?['total_nominal_tunggak'] ?? 0;
     final totalBelumLunas = stats?['total_belum_lunas'] ?? 0;
+    final totalPending = stats?['total_pending'] ?? 0;
 
     return Container(
       decoration: BoxDecoration(
@@ -167,11 +168,15 @@ class ProfileCard extends StatelessWidget {
                         Text(
                           totalBelumLunas > 0
                               ? CurrencyFormatter.format(tunggakan)
-                              : 'Semua Lunas ✓',
+                              : totalPending > 0
+                                  ? 'Menunggu Verifikasi ($totalPending)'
+                                  : 'Semua Lunas ✓',
                           style: TextStyle(
                             color: totalBelumLunas > 0
                                 ? const Color(0xFFFCA5A5) // Light red
-                                : const Color(0xFF86EFAC), // Light green
+                                : totalPending > 0
+                                    ? const Color(0xFFFDE68A) // Light amber
+                                    : const Color(0xFF86EFAC), // Light green
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),

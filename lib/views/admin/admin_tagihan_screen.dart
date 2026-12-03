@@ -12,6 +12,9 @@ class AdminTagihanScreen extends StatefulWidget {
 }
 
 class _AdminTagihanScreenState extends State<AdminTagihanScreen> {
+  String _selectedPeriode = 'Semua Bulan';
+  String _statusFilter = 'semua'; // 'semua', 'belum_lunas', 'pending', 'lunas'
+
   @override
   void initState() {
     super.initState();
@@ -274,6 +277,7 @@ class _AdminTagihanScreenState extends State<AdminTagihanScreen> {
   );
 }
 
+  // ignore: unused_element
   Future<void> _confirmDelete(BuildContext ctx, String id, String periode, String nama) async {
     final confirmed = await showDialog<bool>(
       context: ctx,
@@ -316,10 +320,65 @@ class _AdminTagihanScreenState extends State<AdminTagihanScreen> {
 
   Color _statusColor(String status) {
     switch (status.toLowerCase()) {
-      case 'lunas': return AppTheme.success;
-      case 'pending': return AppTheme.warning;
-      default: return AppTheme.danger;
+      case 'lunas':
+      case 'sukses':
+        return AppTheme.success;
+      case 'pending':
+        return AppTheme.warning;
+      default:
+        return AppTheme.danger;
     }
+  }
+
+  String _normalizedStatus(String status) {
+    final s = status.toLowerCase().trim();
+    if (s == 'lunas' || s == 'sukses') return 'lunas';
+    if (s == 'pending') return 'pending';
+    return 'belum_lunas';
+  }
+
+  int _periodeSortKey(String periode) {
+    final parts = periode.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2) {
+      final year = int.tryParse(parts.last) ?? 0;
+      final mIdx = kNamaBulan.indexWhere(
+          (m) => m.toLowerCase() == parts.first.toLowerCase());
+      return year * 100 + (mIdx >= 0 ? mIdx + 1 : 0);
+    }
+    return 0;
+  }
+
+  List<String> _extractPeriodes(List<Map<String, dynamic>> tagihans) {
+    final seen = <String>{};
+    for (final t in tagihans) {
+      final p = t['periode']?.toString().trim() ?? '';
+      if (p.isNotEmpty) seen.add(p);
+    }
+    final sorted = seen.toList()
+      ..sort((a, b) => _periodeSortKey(b).compareTo(_periodeSortKey(a)));
+    return ['Semua Bulan', ...sorted];
+  }
+
+  Widget _buildStatusChip(String value, String label, Color activeColor) {
+    final selected = _statusFilter == value;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      selectedColor: activeColor,
+      backgroundColor: Colors.white,
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+        color: selected ? Colors.white : AppTheme.textSecondary,
+      ),
+      side: BorderSide(color: selected ? activeColor : AppTheme.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      onSelected: (isSelected) {
+        if (isSelected) {
+          setState(() => _statusFilter = value);
+        }
+      },
+    );
   }
 
   @override
@@ -328,130 +387,322 @@ class _AdminTagihanScreenState extends State<AdminTagihanScreen> {
     final currencyFormat =
         NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
+    final periodes = _extractPeriodes(admin.tagihanList);
+    final activePeriode =
+        periodes.contains(_selectedPeriode) ? _selectedPeriode : 'Semua Bulan';
+
+    final byMonth = activePeriode == 'Semua Bulan'
+        ? admin.tagihanList
+        : admin.tagihanList.where((t) {
+            final p = t['periode']?.toString().trim().toLowerCase() ?? '';
+            return p == activePeriode.toLowerCase();
+          }).toList();
+
+    int belumCount = 0;
+    int pendingCount = 0;
+    int lunasCount = 0;
+    for (final t in byMonth) {
+      final norm = _normalizedStatus(t['status_bayar']?.toString() ?? '');
+      if (norm == 'lunas') {
+        lunasCount++;
+      } else if (norm == 'pending') {
+        pendingCount++;
+      } else {
+        belumCount++;
+      }
+    }
+
+    final filtered = _statusFilter == 'semua'
+        ? byMonth
+        : byMonth.where((t) {
+            return _normalizedStatus(t['status_bayar']?.toString() ?? '') ==
+                _statusFilter;
+          }).toList();
+
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showGenerateDialog,
         backgroundColor: AppTheme.primary,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: const Text('Buat Tagihan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: const Text('Buat Tagihan',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
-      body: RefreshIndicator(
-        onRefresh: () => admin.loadTagihan(),
-        child: admin.isLoadingTagihan
-            ? const Center(child: CircularProgressIndicator())
-            : admin.tagihanError != null
-                ? _buildError(admin.tagihanError!, () => admin.loadTagihan())
-                : admin.tagihanList.isEmpty
-                    ? _buildEmpty()
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                        itemCount: admin.tagihanList.length,
-                        itemBuilder: (ctx, i) {
-                          final t = admin.tagihanList[i];
-                          final status = t['status_bayar']?.toString() ?? '';
-                          final nominal = double.tryParse(t['nominal']?.toString() ?? '0') ?? 0;
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppTheme.border),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.04),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
+      body: admin.isLoadingTagihan
+          ? const Center(child: CircularProgressIndicator())
+          : admin.tagihanError != null
+              ? RefreshIndicator(
+                  onRefresh: () => admin.loadTagihan(),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: SizedBox(
+                      height: 400,
+                      child: _buildError(
+                          admin.tagihanError!, () => admin.loadTagihan()),
+                    ),
+                  ),
+                )
+              : admin.tagihanList.isEmpty
+                  ? RefreshIndicator(
+                      onRefresh: () => admin.loadTagihan(),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: SizedBox(height: 400, child: _buildEmpty()),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        // Filter Bulan & Status Sort Header
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            border: Border(
+                              bottom: BorderSide(color: AppTheme.border),
                             ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 8),
-                              leading: Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: _statusColor(status).withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  status.toLowerCase() == 'lunas'
-                                      ? Icons.check_circle_rounded
-                                      : Icons.receipt_long_rounded,
-                                  color: _statusColor(status),
-                                  size: 22,
-                                ),
-                              ),
-                              title: Text(
-                                t['nama_murid']?.toString() ?? '-',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600, fontSize: 14),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${t['periode'] ?? '-'} • Jatuh: ${t['jatuh_tempo'] ?? '-'}',
-                                    style: const TextStyle(
-                                        fontSize: 12, color: AppTheme.textMuted),
+                                  const Icon(Icons.calendar_month_rounded,
+                                      size: 18, color: AppTheme.primary),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'Bulan:',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.textPrimary,
+                                    ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: _statusColor(status).withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(20),
-                                        ),
-                                        child: Text(
-                                          status.toUpperCase(),
-                                          style: TextStyle(
-                                            color: _statusColor(status),
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.background,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border:
+                                            Border.all(color: AppTheme.border),
+                                      ),
+                                      child: DropdownButtonHideUnderline(
+                                        child: DropdownButton<String>(
+                                          value: activePeriode,
+                                          isExpanded: true,
+                                          icon: const Icon(
+                                              Icons.keyboard_arrow_down_rounded),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.textPrimary,
                                           ),
+                                          items: periodes
+                                              .map((p) => DropdownMenuItem(
+                                                    value: p,
+                                                    child: Text(p,
+                                                        overflow: TextOverflow
+                                                            .ellipsis),
+                                                  ))
+                                              .toList(),
+                                          onChanged: (val) {
+                                            if (val != null) {
+                                              setState(
+                                                  () => _selectedPeriode = val);
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (activePeriode != 'Semua Bulan' ||
+                                      _statusFilter != 'semua') ...[
+                                    const SizedBox(width: 8),
+                                    TextButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          _selectedPeriode = 'Semua Bulan';
+                                          _statusFilter = 'semua';
+                                        });
+                                      },
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8),
+                                        minimumSize: const Size(0, 34),
+                                      ),
+                                      child: const Text('Reset',
+                                          style: TextStyle(fontSize: 12)),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    _buildStatusChip('semua',
+                                        'Semua (${byMonth.length})', AppTheme.primary),
+                                    const SizedBox(width: 8),
+                                    _buildStatusChip('belum_lunas',
+                                        'Belum Lunas ($belumCount)', AppTheme.danger),
+                                    const SizedBox(width: 8),
+                                    _buildStatusChip('pending',
+                                        'Pending ($pendingCount)', AppTheme.warning),
+                                    const SizedBox(width: 8),
+                                    _buildStatusChip('lunas',
+                                        'Lunas ($lunasCount)', AppTheme.success),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: () => admin.loadTagihan(),
+                            child: filtered.isEmpty
+                                ? ListView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    children: [
+                                      const SizedBox(height: 80),
+                                      Center(
+                                        child: Column(
+                                          children: [
+                                            Icon(Icons.filter_list_off_rounded,
+                                                size: 52,
+                                                color: Colors.grey.shade300),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              'Tidak ada tagihan untuk filter terpilih.',
+                                              style: TextStyle(
+                                                  color: Colors.grey.shade600,
+                                                  fontSize: 14),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
+                                  )
+                                : ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 12, 16, 100),
+                                    itemCount: filtered.length,
+                                    itemBuilder: (ctx, i) {
+                                      final t = filtered[i];
+                                      final status =
+                                          t['status_bayar']?.toString() ?? '';
+                                      final nominal = double.tryParse(
+                                              t['nominal']?.toString() ??
+                                                  '0') ??
+                                          0;
+                                      return Container(
+                                        margin:
+                                            const EdgeInsets.only(bottom: 10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                              color: AppTheme.border),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.04),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: ListTile(
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 16, vertical: 8),
+                                          leading: Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: _statusColor(status)
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Icon(
+                                              status.toLowerCase() == 'lunas'
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.receipt_long_rounded,
+                                              color: _statusColor(status),
+                                              size: 22,
+                                            ),
+                                          ),
+                                          title: Text(
+                                            t['nama_murid']?.toString() ?? '-',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 14),
+                                          ),
+                                          subtitle: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${t['periode'] ?? '-'} • Jatuh: ${t['jatuh_tempo'] ?? '-'}',
+                                                style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppTheme.textMuted),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          _statusColor(status)
+                                                              .withValues(
+                                                                  alpha: 0.12),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              20),
+                                                    ),
+                                                    child: Text(
+                                                      status.toUpperCase(),
+                                                      style: TextStyle(
+                                                        color: _statusColor(
+                                                            status),
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                          trailing: Text(
+                                            currencyFormat.format(nominal),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: AppTheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                ],
-                              ),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    currencyFormat.format(nominal),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: AppTheme.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  GestureDetector(
-                                    onTap: () => _confirmDelete(
-                                      context,
-                                      t['id_tagihan']?.toString() ?? '',
-                                      t['periode']?.toString() ?? '',
-                                      t['nama_murid']?.toString() ?? '',
-                                    ),
-                                    child: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      color: AppTheme.danger,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-      ),
+                          ),
+                        ),
+                      ],
+                    ),
     );
   }
 

@@ -178,15 +178,13 @@ class BillCard extends StatelessWidget {
                       ),
                     ),
                     onPressed: () async {
-                      final result = await Navigator.push(
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => PayBillScreen(tagihan: tagihan),
                         ),
                       );
-                      if (result == true) {
-                        onPaymentSuccess?.call();
-                      }
+                      onPaymentSuccess?.call();
                     },
                     icon: const Icon(Icons.payment_rounded, size: 16),
                     label: const Text(
@@ -204,11 +202,19 @@ class BillCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: null,
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PayBillScreen(tagihan: tagihan),
+                        ),
+                      );
+                      onPaymentSuccess?.call();
+                    },
                     icon: const Icon(Icons.sync_rounded,
                         size: 14, color: AppTheme.warning),
                     label: const Text(
-                      'Diverifikasi',
+                      'Lanjutkan / Cek',
                       style:
                           TextStyle(fontSize: 12, color: AppTheme.warning),
                     ),

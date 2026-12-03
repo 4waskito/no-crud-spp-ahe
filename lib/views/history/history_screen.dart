@@ -129,7 +129,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 ? 'Tagihan SPP Anda telah lunas tercatat di sistem.'
                                 : item.isPending
                                     ? 'Guru akan memverifikasi status pembayaran Anda.'
-                                    : 'Silakan hubungi bagian keuangan atau kirim ulang bukti.',
+                                    : 'Silakan coba lakukan pembayaran ulang.',
                             style: const TextStyle(fontSize: 12),
                           ),
                         ],
@@ -148,72 +148,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
               _buildDetailRow('Pengirim / VA', item.va),
               _buildDetailRow('Waktu Transaksi',
                   DateFormatter.formatDateTime(item.tanggalBayar)),
-
-              const SizedBox(height: 20),
-
-              // Bukti Bayar Preview
-              const Text(
-                'Foto Bukti Transfer:',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (item.buktiUrl != null && item.buktiUrl!.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.network(
-                    item.buktiUrl!,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return Container(
-                        height: 200,
-                        alignment: Alignment.center,
-                        child: const CircularProgressIndicator(),
-                      );
-                    },
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      height: 140,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppTheme.border),
-                      ),
-                      alignment: Alignment.center,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.broken_image_rounded,
-                              size: 40, color: AppTheme.textMuted),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Bukti: ${item.buktiBayar ?? "File"}',
-                            style: const TextStyle(
-                                fontSize: 12, color: AppTheme.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ] else ...[
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    'Tidak ada berkas gambar bukti terlampir',
-                    style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                  ),
-                ),
-              ],
               const SizedBox(height: 30),
             ],
           ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../../config/app_constants.dart';
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/admin_provider.dart';
@@ -1470,7 +1469,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final status = p['status_transaksi']?.toString().toLowerCase() ?? '';
     final idPembayaran = p['id_pembayaran']?.toString() ?? '-';
     final idTagihan = p['id_tagihan']?.toString() ?? '-';
-    final buktiBayar = p['bukti_bayar']?.toString();
 
     Color statusColor;
     Color statusBg;
@@ -1582,53 +1580,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             _buildDetailRow('Waktu Transaksi', waktu),
             if (idTagihan != '-' && idTagihan.isNotEmpty)
               _buildDetailRow('No. Tagihan', idTagihan),
-            if (buktiBayar != null &&
-                buktiBayar.isNotEmpty &&
-                buktiBayar != 'null') ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Bukti Pembayaran:',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () {
-                  final buktiUrl =
-                      '${AppConstants.baseUrl.replaceAll('/api', '')}/uploads/bukti/$buktiBayar';
-                  _showBuktiDialog(buktiUrl, nama);
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.image_outlined,
-                          color: Color(0xFF3B82F6), size: 22),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Lihat Foto Bukti Pembayaran',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF3B82F6),
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right_rounded,
-                          color: Color(0xFF64748B)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(height: 20),
             Row(
               children: [
@@ -1688,6 +1639,7 @@ Waktu Bayar: $waktu
     );
   }
 
+  // ignore: unused_element
   void _showBuktiDialog(String imageUrl, String nama) {
     showDialog(
       context: context,

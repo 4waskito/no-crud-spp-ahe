@@ -21,6 +21,21 @@ class _PayBillScreenState extends State<PayBillScreen> {
   Map<String, dynamic>? _midtransSession;
   bool _isCheckingMidtrans = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.tagihan.isPending &&
+        (widget.tagihan.pendingOrderId ?? '').isNotEmpty) {
+      _midtransSession = {
+        'order_id': widget.tagihan.pendingOrderId!,
+        'redirect_url': '',
+      };
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkMidtransStatus(silent: true);
+      });
+    }
+  }
+
   Future<void> _openMidtransPayment({
     required String redirectUrl,
     required String orderId,
@@ -110,6 +125,21 @@ class _PayBillScreenState extends State<PayBillScreen> {
           desc:
               'Pembayaran telah terverifikasi secara otomatis oleh sistem. Tagihan Anda otomatis Lunas.',
         );
+      } else if (statusBayar == 'belum lunas' ||
+          statusBayar == 'belum_lunas' ||
+          statusTransaksi == 'gagal') {
+        setState(() {
+          _midtransSession = null;
+        });
+        if (!silent) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Sesi pembayaran sebelumnya belum selesai / kedaluwarsa. Silakan tekan Bayar Otomatis Sekarang.'),
+              backgroundColor: AppTheme.danger,
+            ),
+          );
+        }
       } else if (!silent) {
         if (statusTransaksi == 'pending') {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -494,16 +524,25 @@ class _PayBillScreenState extends State<PayBillScreen> {
                       children: [
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () {
-                              final redirectUrl =
-                                  _midtransSession!['redirect_url'] as String? ??
-                                      '';
-                              final orderId =
-                                  _midtransSession!['order_id'] as String? ??
-                                      '';
-                              _openMidtransPayment(
-                                  redirectUrl: redirectUrl, orderId: orderId);
-                            },
+                            onPressed: payment.isCreatingSnap
+                                ? null
+                                : () {
+                                    final redirectUrl =
+                                        _midtransSession!['redirect_url']
+                                                as String? ??
+                                            '';
+                                    final orderId =
+                                        _midtransSession!['order_id']
+                                                as String? ??
+                                            '';
+                                    if (redirectUrl.isEmpty) {
+                                      _handlePayWithMidtrans();
+                                    } else {
+                                      _openMidtransPayment(
+                                          redirectUrl: redirectUrl,
+                                          orderId: orderId);
+                                    }
+                                  },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.primary,
                               padding: const EdgeInsets.symmetric(vertical: 12),

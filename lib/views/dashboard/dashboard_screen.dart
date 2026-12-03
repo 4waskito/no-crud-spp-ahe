@@ -413,7 +413,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Filter bills
     final bills = payment.tagihans.where((t) {
       if (_selectedFilter == 'belum_lunas') {
-        return t.isBelumLunas || t.isPending;
+        return t.isBelumLunas;
+      } else if (_selectedFilter == 'pending') {
+        return t.isPending;
       } else if (_selectedFilter == 'lunas') {
         return t.isLunas;
       }
@@ -512,16 +514,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 16),
                           child: _buildDueDateAlert(unpaid.first, () async {
-                            final success = await Navigator.push<bool>(
+                            await Navigator.push<bool>(
                               context,
                               MaterialPageRoute(
                                 builder: (_) =>
                                     PayBillScreen(tagihan: unpaid.first),
                               ),
                             );
-                            if (success == true) {
-                              _loadData();
-                            }
+                            _loadData();
                           }),
                         );
                       }
@@ -554,16 +554,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildStatBox(
-                              label: 'Tunggakan',
-                              count: payment.profileStats!['total_belum_lunas']
-                                      ?.toString() ??
-                                  '0',
-                              color: AppTheme.danger,
-                              icon: Icons.schedule_rounded,
-                            ),
-                          ),
+                          () {
+                            final belum = (payment.profileStats!['total_belum_lunas'] ?? 0) as int;
+                            final pending = (payment.profileStats!['total_pending'] ?? 0) as int;
+                            if (belum == 0 && pending > 0) {
+                              return Expanded(
+                                child: _buildStatBox(
+                                  label: 'Verifikasi',
+                                  count: '$pending',
+                                  color: AppTheme.warning,
+                                  icon: Icons.hourglass_top_rounded,
+                                ),
+                              );
+                            }
+                            return Expanded(
+                              child: _buildStatBox(
+                                label: 'Tunggakan',
+                                count: '$belum',
+                                color: AppTheme.danger,
+                                icon: Icons.schedule_rounded,
+                              ),
+                            );
+                          }(),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -600,6 +612,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _buildFilterChip('Semua Tagihan', 'semua'),
                           const SizedBox(width: 8),
                           _buildFilterChip('Belum Lunas', 'belum_lunas'),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('Verifikasi', 'pending'),
                           const SizedBox(width: 8),
                           _buildFilterChip('Sudah Lunas', 'lunas'),
                         ],
