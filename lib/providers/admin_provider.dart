@@ -108,33 +108,6 @@ class AdminProvider extends ChangeNotifier {
     _isLoadingPaket = false; notifyListeners();
   }
 
-  Future<String> createSiswa(Map<String, dynamic> payload) async {
-    _isProcessing = true; notifyListeners();
-    try {
-      final msg = await _adminService.createSiswa(payload);
-      await Future.wait([loadDashboard(), loadSiswa()]);
-      _isProcessing = false; notifyListeners(); return msg;
-    } catch (e) { _isProcessing = false; notifyListeners(); rethrow; }
-  }
-
-  Future<String> updateSiswa(String nis, Map<String, dynamic> payload) async {
-    _isProcessing = true; notifyListeners();
-    try {
-      final msg = await _adminService.updateSiswa(nis, payload);
-      await loadSiswa();
-      _isProcessing = false; notifyListeners(); return msg;
-    } catch (e) { _isProcessing = false; notifyListeners(); rethrow; }
-  }
-
-  Future<String> deleteSiswa(String nis) async {
-    _isProcessing = true; notifyListeners();
-    try {
-      final msg = await _adminService.deleteSiswa(nis);
-      await Future.wait([loadDashboard(), loadSiswa(), loadTagihan()]);
-      _isProcessing = false; notifyListeners(); return msg;
-    } catch (e) { _isProcessing = false; notifyListeners(); rethrow; }
-  }
-
   Future<String> approvePembayaran(String id) async {
     _isProcessing = true; notifyListeners();
     try {

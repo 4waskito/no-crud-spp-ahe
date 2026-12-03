@@ -889,35 +889,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                             onPressed: () => _showExportModal(
                                 context, totalSukses, suksesPayments.length),
                             icon: const Icon(Icons.download_rounded, size: 18),
-                            label: const Text(
-                              'Unduh Laporan',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13),
+                              label: const Text(
+                                'Unduh Laporan',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFF475569)),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: _openPdfViewer,
-                          icon: const Icon(Icons.picture_as_pdf_rounded,
-                              size: 16, color: Color(0xFFF87171)),
-                          label: const Text(
-                            'Cetak PDF',
-                            style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               ),

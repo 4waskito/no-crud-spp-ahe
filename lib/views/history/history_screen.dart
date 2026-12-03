@@ -112,7 +112,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             item.isSukses
                                 ? 'Pembayaran Berhasil'
                                 : item.isPending
-                                    ? 'Menunggu Konfirmasi Admin'
+                                    ? 'Menunggu Konfirmasi Guru'
                                     : 'Pembayaran Ditolak',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
@@ -128,7 +128,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             item.isSukses
                                 ? 'Tagihan SPP Anda telah lunas tercatat di sistem.'
                                 : item.isPending
-                                    ? 'Admin akan memverifikasi mutasi rekening Anda.'
+                                    ? 'Guru akan memverifikasi status pembayaran Anda.'
                                     : 'Silakan hubungi bagian keuangan atau kirim ulang bukti.',
                             style: const TextStyle(fontSize: 12),
                           ),

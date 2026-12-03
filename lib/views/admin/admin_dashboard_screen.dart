@@ -314,7 +314,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Konfirmasi Logout'),
-        content: const Text('Apakah Anda yakin ingin keluar dari panel admin?'),
+        content: const Text('Apakah Anda yakin ingin keluar dari panel guru?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -352,7 +352,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Admin Panel',
+          'Panel Guru',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
@@ -499,7 +499,7 @@ class _DashboardTabContent extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Halo, ${user?.username ?? 'Admin'}!',
+                          'Halo, ${(user == null || user.username.isEmpty || user.username.toLowerCase() == 'admin') ? 'Guru' : user.username}!',
                           style: const TextStyle(
                               color: Colors.white,
                               fontSize: 18,
@@ -507,7 +507,7 @@ class _DashboardTabContent extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Panel Administrasi & Tagihan SPP',
+                          'Panel Guru & Tagihan SPP',
                           style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.8),
                               fontSize: 13),
@@ -606,76 +606,9 @@ class _DashboardTabContent extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            // Banner: Buat Tagihan SPP Bulanan
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primary.withValues(alpha: 0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.post_add_rounded,
-                        color: AppTheme.primary, size: 26),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Buat Tagihan SPP',
-                          style: TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Generate tagihan bulanan seluruh siswa',
-                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: onGenerateTagihan,
-                    child: const Text('Buat',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 22),
-
             // Quick Actions Section (Aksi Cepat - Web Parity)
             const Text(
-              'Aksi Cepat & Menu Admin',
+              'Aksi Cepat & Menu Guru',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,

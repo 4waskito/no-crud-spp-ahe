@@ -49,11 +49,8 @@ $routes->group('api', static function ($routes) {
         $routes->post('tagihan/generate', 'Api\AdminController::tagihanGenerate');
         $routes->delete('tagihan/(:any)', 'Api\AdminController::tagihanDelete/$1');
 
-        // Siswa
+        // Siswa (Monitoring Read-Only)
         $routes->get('siswa', 'Api\AdminController::siswaList');
-        $routes->post('siswa', 'Api\AdminController::siswaCreate');
-        $routes->put('siswa/(:any)', 'Api\AdminController::siswaUpdate/$1');
-        $routes->delete('siswa/(:any)', 'Api\AdminController::siswaDelete/$1');
 
         // Paket SPP
         $routes->get('paket', 'Api\AdminController::paketList');

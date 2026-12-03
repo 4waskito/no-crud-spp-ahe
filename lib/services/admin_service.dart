@@ -17,10 +17,10 @@ class AdminService {
       if (data['status'] == true) {
         return Map<String, dynamic>.from(data['data']);
       }
-      throw Exception(data['message'] ?? 'Gagal memuat dashboard admin.');
+      throw Exception(data['message'] ?? 'Gagal memuat dashboard guru.');
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        throw Exception('Sesi admin telah berakhir. Silakan login ulang.');
+        throw Exception('Sesi guru telah berakhir. Silakan login ulang.');
       }
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
@@ -47,7 +47,7 @@ class AdminService {
       throw Exception(data['message'] ?? 'Gagal memuat data pembayaran.');
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        throw Exception('Sesi admin telah berakhir. Silakan login ulang.');
+        throw Exception('Sesi guru telah berakhir. Silakan login ulang.');
       }
       throw Exception('Gagal memuat pembayaran: ${e.message}');
     }
@@ -176,7 +176,7 @@ class AdminService {
       throw Exception(data['message'] ?? 'Gagal memuat tagihan.');
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        throw Exception('Sesi admin telah berakhir. Silakan login ulang.');
+        throw Exception('Sesi guru telah berakhir. Silakan login ulang.');
       }
       throw Exception('Gagal memuat tagihan: ${e.message}');
     }
@@ -238,7 +238,7 @@ class AdminService {
       throw Exception(data['message'] ?? 'Gagal memuat data siswa.');
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        throw Exception('Sesi admin telah berakhir. Silakan login ulang.');
+        throw Exception('Sesi guru telah berakhir. Silakan login ulang.');
       }
       throw Exception('Gagal memuat siswa: ${e.message}');
     }
@@ -257,74 +257,9 @@ class AdminService {
       throw Exception(data['message'] ?? 'Gagal memuat paket SPP.');
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        throw Exception('Sesi admin telah berakhir. Silakan login ulang.');
+        throw Exception('Sesi guru telah berakhir. Silakan login ulang.');
       }
       throw Exception('Gagal memuat paket: ${e.message}');
-    }
-  }
-
-  /// POST /api/admin/siswa
-  Future<String> createSiswa(Map<String, dynamic> payload) async {
-    try {
-      final response = await _api.client.post(
-        '${AppConstants.baseUrl}/admin/siswa',
-        data: payload,
-      );
-      final data = response.data;
-      if (data['status'] == true) {
-        return data['message'] ?? 'Siswa berhasil ditambahkan!';
-      }
-      throw Exception(data['message'] ?? 'Gagal menambahkan siswa.');
-    } on DioException catch (e) {
-      if (e.response?.data != null && e.response?.data is Map) {
-        throw Exception(
-          e.response?.data['message'] ?? 'Gagal menambahkan siswa.',
-        );
-      }
-      throw Exception('Gagal menambahkan siswa: ${e.message}');
-    }
-  }
-
-  /// PUT /api/admin/siswa/{nis}
-  Future<String> updateSiswa(String nis, Map<String, dynamic> payload) async {
-    try {
-      final response = await _api.client.put(
-        '${AppConstants.baseUrl}/admin/siswa/$nis',
-        data: payload,
-      );
-      final data = response.data;
-      if (data['status'] == true) {
-        return data['message'] ?? 'Data siswa berhasil diperbarui!';
-      }
-      throw Exception(data['message'] ?? 'Gagal memperbarui siswa.');
-    } on DioException catch (e) {
-      if (e.response?.data != null && e.response?.data is Map) {
-        throw Exception(
-          e.response?.data['message'] ?? 'Gagal memperbarui siswa.',
-        );
-      }
-      throw Exception('Gagal memperbarui siswa: ${e.message}');
-    }
-  }
-
-  /// DELETE /api/admin/siswa/{nis}
-  Future<String> deleteSiswa(String nis) async {
-    try {
-      final response = await _api.client.delete(
-        '${AppConstants.baseUrl}/admin/siswa/$nis',
-      );
-      final data = response.data;
-      if (data['status'] == true) {
-        return data['message'] ?? 'Data siswa berhasil dihapus.';
-      }
-      throw Exception(data['message'] ?? 'Gagal menghapus siswa.');
-    } on DioException catch (e) {
-      if (e.response?.data != null && e.response?.data is Map) {
-        throw Exception(
-          e.response?.data['message'] ?? 'Gagal menghapus siswa.',
-        );
-      }
-      throw Exception('Gagal menghapus siswa: ${e.message}');
     }
   }
 }
